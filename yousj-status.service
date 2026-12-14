@@ -1,0 +1,16 @@
+[Unit]
+Description=Yousj Status - global outage early warning
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/yousj-status
+ExecStart=/usr/bin/python3 /opt/yousj-status/server.py
+Restart=always
+RestartSec=3
+MemoryMax=256M
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

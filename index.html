@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全球故障预警 — Yousj</title>
+<meta name="description" content="实时监测全球与国内主要服务是否故障：官方状态、用户报告聚合与本站自测三路信号，任一路标红整卡标红并注明来源。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23f0b429'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='16' font-weight='700' text-anchor='middle' fill='%23131209'%3EY%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#131209;--card:#1c1a12;--amber:#f0b429;--ink:#f5efe0;--line:#332e1d;--mut:#b8ad8f;--red:#ff5a4e;--yel:#f0b429;--grn:#4cc96f;--gry:#8a8270}
+*{box-sizing:border-box}html{background:var(--bg)}body{background:var(--bg);color:var(--ink);margin:0;font-family:Manrope,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+header.top{position:sticky;top:12px;z-index:50;margin:12px auto 0;max-width:1240px;padding:0 18px}
+header.top .bar{display:flex;align-items:center;gap:14px;background:rgba(28,26,18,.92);border:1px solid var(--line);border-radius:999px;padding:9px 18px;backdrop-filter:blur(10px);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.mark{width:30px;height:30px;border-radius:50%;background:var(--amber);color:#131209;font-weight:800;display:grid;place-items:center;flex:none}
+header nav{display:flex;gap:16px;font-size:14px}header nav a{color:var(--mut)}header nav a:hover,header nav a.on{color:var(--amber)}
+h1{font-size:clamp(28px,5vw,44px);margin:34px 0 6px}h1 .a{color:var(--amber)}
+.sub{color:var(--mut);line-height:1.7;max-width:860px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:22px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.stat b{font-size:32px;font-family:"JetBrains Mono",monospace}.stat span{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.stat.down b{color:var(--red)}.stat.deg b{color:var(--yel)}.stat.ok b{color:var(--grn)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0}
+.checkrow{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text]{flex:1;min-width:220px;background:#100e07;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:13px 18px;font-size:16px;outline:none}
+input[type=text]:focus{border-color:var(--amber)}
+button{background:var(--amber);color:#131209;border:0;border-radius:999px;padding:13px 24px;font-weight:700;font-size:15px;cursor:pointer}
+button.ghost{background:transparent;color:var(--mut);border:1px solid var(--line);padding:8px 16px;font-size:13px}
+button.ghost.on{color:var(--amber);border-color:var(--amber)}
+button.report{background:transparent;color:var(--red);border:1px solid #6b322b;padding:7px 14px;font-size:13px}
+button.report:hover{background:#2a1712}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 6px;align-items:center}
+.chip{border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:7px 15px;font-size:14px;cursor:pointer;background:transparent}
+.chip.on{color:#131209;background:var(--amber);border-color:var(--amber);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:12px;margin:14px 0 30px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;cursor:pointer;position:relative}
+.card:hover{border-color:#554a2a}.card.down{border-color:#7a352c;box-shadow:0 0 0 1px #7a352c inset}.card.degraded{border-color:#6b5716}
+.card .row{display:flex;align-items:center;gap:11px}
+.avatar{width:40px;height:40px;border-radius:12px;background:#2a2513;color:var(--amber);font-weight:800;display:grid;place-items:center;font-size:17px;flex:none}
+.card h3{margin:0;font-size:16px}.card .en{color:var(--gry);font-size:12px}
+.dot{width:11px;height:11px;border-radius:50%;flex:none}.dot.ok{background:var(--grn)}.dot.degraded{background:var(--yel)}.dot.down{background:var(--red);box-shadow:0 0 10px var(--red)}.dot.unknown{background:var(--gry)}
+.state{margin-left:auto;font-weight:700;font-size:14px}.state.ok{color:var(--grn)}.state.degraded{color:var(--yel)}.state.down{color:var(--red)}.state.unknown{color:var(--gry)}
+.meta{color:var(--mut);font-size:13px;line-height:1.65;margin-top:9px;font-family:"JetBrains Mono",monospace}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.tag{font-size:11px;border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:2px 9px}
+.tag.hot{color:var(--red);border-color:#6b322b}.tag.warm{color:var(--yel);border-color:#6b5716}
+.card .foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px}
+.fav{background:none;border:0;color:var(--gry);font-size:18px;cursor:pointer;padding:2px 6px}.fav.on{color:var(--amber)}
+.spark{width:100%;height:26px;margin-top:8px}
+.timeline{line-height:1.9;color:var(--mut);font-size:14px}.timeline b{color:var(--ink)}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:26px 0 40px;color:var(--mut);font-size:14px;line-height:2}
+.modal{position:fixed;inset:0;background:rgba(8,7,3,.78);display:none;z-index:90;overflow:auto;padding:22px 14px}
+.modal.open{display:block}.sheet{max-width:760px;margin:30px auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:8px 14px;line-height:1.7;font-size:15px}.kv dt{color:var(--gry)}.kv dd{margin:0}
+code{background:#100e07;border:1px solid var(--line);border-radius:8px;padding:2px 8px;font-family:"JetBrains Mono",monospace;font-size:13px;word-break:break-all}
+.small{color:var(--mut);font-size:13px;line-height:1.7}
+@media(max-width:640px){.kv{grid-template-columns:96px 1fr}header nav{gap:12px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="bar">
+  <div class="mark">Y</div><b>YOUSJ TOOLS</b>
+  <nav>
+    <a href="/#dl">下载器</a><a href="/#browser">浏览器</a><a href="https://Market.yousj.cc/">商城</a>
+    <a href="https://chat.yousj.cc/">聊天</a><a href="https://share.yousj.cc/">传文件</a>
+    <a href="https://ipcheck.yousj.cc/">IP检测</a><a class="on" href="/status/">故障预警</a>
+    <a href="/#mail">邮箱</a><a href="/#tools">在线工具</a><a href="/blog/">博客</a><a href="/about/">关于</a>
+    <a href="/auth/login">登录</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <h1>全球故障<span class="a">预警</span></h1>
+  <p class="sub" id="intro">谁挂了、谁只是你打不开，这里一眼看清。四路信号分开标注：本站自测探活、官方状态页、用户报告聚合、本站用户反馈；任一路标红整卡标红，并写清是哪路触发的。单次探测失败只标黄，连续 3 次才标红，避免误报。</p>
+
+  <div class="stats">
+    <div class="stat down"><b id="nDown">–</b><span data-i="down">故障中</span></div>
+    <div class="stat deg"><b id="nDeg">–</b><span data-i="deg">异常 / 降级</span></div>
+    <div class="stat ok"><b id="nOk">–</b><span data-i="ok">正常</span></div>
+    <div class="stat"><b id="nAll">–</b><span data-i="all">监测服务总数</span></div>
+    <div class="stat"><b id="upd" style="font-size:19px">–</b><span><span data-i="updated">最后更新</span> · <span id="countdown">30</span>s <span data-i="refresh">后刷新</span></span></div>
+  </div>
+
+  <section class="panel">
+    <h2 style="margin:0 0 6px" data-i="checkTitle">查任意服务 / 网站</h2>
+    <p class="small" data-i="checkDesc">输入服务名或域名，当场检测 DNS、HTTP 状态与响应时间、TLS 证书、跳转链，并搜近期故障报告，判断是它挂了还是只有你打不开。</p>
+    <div class="checkrow">
+      <input type="text" id="checkInput" placeholder="例如 WhatsApp 或 example.com" autocomplete="off">
+      <button id="checkBtn" data-i="checkBtn">开始检测</button>
+    </div>
+    <div id="checkResult" style="margin-top:14px"></div>
+  </section>
+
+  <div class="filters" id="catFilters"></div>
+  <div class="filters">
+    <input type="text" id="search" placeholder="筛选已有服务…" style="flex:1;min-width:200px;padding:10px 16px;font-size:15px">
+    <button class="ghost" id="favOnly">★ <span data-i="favOnly">只看收藏</span></button>
+    <button class="ghost" id="soundBtn">🔕 <span data-i="sound">声音提醒</span></button>
+    <button class="ghost" id="langBtn">EN</button>
+  </div>
+  <p class="small" id="sourceNote"></p>
+  <div class="grid" id="grid"></div>
+
+  <section class="panel">
+    <h2 style="margin:0 0 10px" data-i="timeline">故障事件时间线</h2>
+    <div class="timeline" id="timeline">统计中…</div>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin:0 0 10px" data-i="apiTitle">公开 API / RSS / 徽章</h2>
+    <p class="small">
+      JSON API：<code>https://yousj.cc/status/api.json</code><br>
+      RSS 订阅：<code>https://yousj.cc/status/feed.xml</code><br>
+      状态徽章（把服务 id 换成你要的）：<code>&lt;img src="https://yousj.cc/status/badge/whatsapp.svg"&gt;</code><br>
+      <span data-i="apiNote">数据由后端定时轮询并缓存，接口只读缓存，不会触发上游抓取。</span>
+    </p>
+  </section>
+</main>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<footer><div class="wrap">
+  <div>Yousj · <span data-i="footNote">故障预警数据来自公开状态源与本站探测，仅供参考</span></div>
+  <div><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">闽ICP备2024081644号-2</a> · 联系邮箱 <a href="mailto:yousj@yousj.cc">yousj@yousj.cc</a></div>
+</div></footer>
+
+<script>
+const $=s=>document.querySelector(s);
+let DATA=null,cat='all',favOnly=false,sound=false,lang=localStorage.getItem('ys-lang')||'zh';
+let favs=new Set(JSON.parse(localStorage.getItem('ys-favs')||'[]'));
+let prevDown=new Set();
+const CATS={all:['全部','All'],social:['社交','Social'],messaging:['通讯','Messaging'],ai:['AI','AI'],cloud:['云服务','Cloud'],entertainment:['娱乐','Entertainment'],china:['国内','China'],ours:['我们自己的站','Our sites']};
+const ST={ok:['正常','Operational'],degraded:['异常','Degraded'],down:['故障','Down'],unknown:['未知','Unknown']};
+const I={down:['故障中','Down'],deg:['异常 / 降级','Degraded'],ok:['正常','Operational'],all:['监测服务总数','Services tracked'],updated:['最后更新','Updated'],refresh:['后刷新','to refresh'],checkTitle:['查任意服务 / 网站','Check any service / website'],checkDesc:['输入服务名或域名，当场检测 DNS、HTTP 状态与响应时间、TLS 证书、跳转链，并搜近期故障报告，判断是它挂了还是只有你打不开。','Enter a service name or domain: DNS, HTTP status & latency, TLS certificate, redirects, plus recent outage reports.'],checkBtn:['开始检测','Check'],favOnly:['只看收藏','Favorites'],sound:['声音提醒','Sound alerts'],timeline:['故障事件时间线','Incident timeline'],apiTitle:['公开 API / RSS / 徽章','Public API / RSS / Badge'],apiNote:['数据由后端定时轮询并缓存，接口只读缓存，不会触发上游抓取。','Backend polls on a schedule and caches; the API only reads cache.'],footNote:['故障预警数据来自公开状态源与本站探测，仅供参考','Data from public status sources and our own probes, for reference only']};
+const t=k=>(I[k]||[k,k])[lang==='zh'?0:1];
+function applyLang(){document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));$('#langBtn').textContent=lang==='zh'?'EN':'中文';renderCats();if(DATA)render();}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmtTime(ts){if(!ts)return '–';const d=new Date(ts*1000);return d.toLocaleString(lang==='zh'?'zh-CN':'en-US',{hour12:false})}
+function spark(trend,state){if(!trend||trend.length<2)return '';const vals=trend.map(v=>v<0?6000:v);const mx=Math.max(...vals,100);const pts=vals.map((v,i)=>`${(i/(vals.length-1))*100},${24-(v/mx)*20}`).join(' ');const col=state==='down'?'#ff5a4e':state==='degraded'?'#f0b429':'#4cc96f';return `<svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6"/></svg>`}
+function fp(){const s=[navigator.userAgent,screen.width+'x'+screen.height,Intl.DateTimeFormat().resolvedOptions().timeZone,navigator.language].join('|');let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return 'fp'+h.toString(16)+s.length}
+async function report(id,btn){btn.disabled=true;btn.textContent=lang==='zh'?'反馈中…':'Sending…';
+  try{const r=await fetch('/status/api/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,fp:fp()})});const d=await r.json();
+  btn.textContent=d.duplicate?(lang==='zh'?'你已反馈过':'Already reported'):(lang==='zh'?`已反馈 · 共 ${d.user_reports} 人`:`Reported · ${d.user_reports} people`);
+  setTimeout(load,600);}catch(e){btn.textContent=lang==='zh'?'反馈失败，稍后再试':'Failed, retry later';btn.disabled=false;}}
+function card(s){
+  const name=lang==='zh'?s.name:s.en;
+  const tags=[];
+  (s.triggers||[]).forEach(x=>tags.push(`<span class="tag ${s.state==='down'?'hot':'warm'}">${esc(x)}</span>`));
+  if(s.meta_family)tags.push('<span class="tag">Meta</span>');
+  tags.push(`<span class="tag">${esc((s.sources||[]).join(' · '))}</span>`);
+  const lat=s.latency_ms!=null?`${s.latency_ms}ms`:'—';
+  const up=s.uptime24!=null?`${s.uptime24}%`:(lang==='zh'?'统计中':'collecting');
+  return `<article class="card ${s.state}" data-id="${s.id}">
+    <div class="row"><div class="avatar">${esc(name.slice(0,1))}</div>
+      <div><h3>${esc(name)}</h3><div class="en">${esc(s.en)} · ${esc(CATS[s.cat][lang==='zh'?0:1])}</div></div>
+      <span class="dot ${s.state}"></span><span class="state ${s.state}">${ST[s.state][lang==='zh'?0:1]}</span></div>
+    ${spark(s.trend,s.state)}
+    <div class="meta">${lang==='zh'?'延迟':'Latency'} ${lat} · HTTP ${s.http_code||'—'} · 24h ${up}${s.user_reports?` · <span style="color:var(--red)">${lang==='zh'?`已有 ${s.user_reports} 人反馈`:`${s.user_reports} reports`}</span>`:''}</div>
+    <div class="tags">${tags.join('')}</div>
+    <div class="foot"><button class="fav ${favs.has(s.id)?'on':''}" data-fav="${s.id}" title="收藏置顶">★</button>
+    <button class="report" data-report="${s.id}">${lang==='zh'?'我也打不开 / 反馈故障':'Report outage'}</button></div>
+  </article>`}
+function renderCats(){$('#catFilters').innerHTML=Object.keys(CATS).map(c=>`<button class="chip ${cat===c?'on':''}" data-cat="${c}">${CATS[c][lang==='zh'?0:1]}</button>`).join('');
+  document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;renderCats();render();});}
+function render(){
+  if(!DATA)return;
+  const c=DATA.counts;$('#nDown').textContent=c.down;$('#nDeg').textContent=c.degraded;$('#nOk').textContent=c.ok;$('#nAll').textContent=DATA.services.length;
+  $('#upd').textContent=fmtTime(DATA.meta.updated_at).slice(5);
+  const dd=DATA.meta.downdetector||{},agg=DATA.meta.aggregator||{};
+  $('#sourceNote').textContent=(lang==='zh'?'数据源：':'Sources: ')+[dd.note,agg.note].filter(Boolean).join('；');
+  const q=$('#search').value.trim().toLowerCase();
+  let list=DATA.services.filter(s=>(cat==='all'||s.cat===cat)&&(!favOnly||favs.has(s.id))&&(!q||s.name.toLowerCase().includes(q)||s.en.toLowerCase().includes(q)||s.id.includes(q)));
+  list.sort((a,b)=>(favs.has(b.id)-favs.has(a.id))||(b.severity-a.severity)||(b.meta_family-a.meta_family)||a.name.localeCompare(b.name,'zh'));
+  $('#grid').innerHTML=list.map(card).join('')||`<p class="small">${lang==='zh'?'没有匹配的服务':'No matching services'}</p>`;
+  document.querySelectorAll('.card').forEach(el=>el.onclick=e=>{if(e.target.closest('button'))return;openDetail(el.dataset.id);});
+  document.querySelectorAll('[data-report]').forEach(b=>b.onclick=e=>{e.stopPropagation();report(b.dataset.report,b);});
+  document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.fav;favs.has(id)?favs.delete(id):favs.add(id);localStorage.setItem('ys-favs',JSON.stringify([...favs]));render();});
+  const ev=DATA.events||[];
+  $('#timeline').innerHTML=ev.length?ev.slice(0,30).map(e=>`<div>${fmtTime(e.ts)} · <b>${esc(e.name)}</b> ${esc(e.from)} → <b>${esc(e.to)}</b> ${esc(e.note||'')}</div>`).join(''):(lang==='zh'?'暂无状态变化事件，历史从上线时刻开始积累。':'No state-change events yet.');
+  // sound alert on newly-down
+  const nowDown=new Set(DATA.services.filter(s=>s.state==='down').map(s=>s.id));
+  if(sound&&prevDown.size&&[...nowDown].some(id=>!prevDown.has(id))){try{const ctx=new(window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;o.connect(g);g.connect(ctx.destination);g.gain.value=.12;o.start();o.stop(ctx.currentTime+.35);}catch(e){}}
+  prevDown=nowDown;
+}
+function openDetail(id){
+  const s=DATA.services.find(x=>x.id===id);if(!s)return;
+  history.replaceState(null,'','/status/?s='+encodeURIComponent(id));
+  const ev=(DATA.events||[]).filter(e=>e.id===id);
+  $('#sheet').innerHTML=`
+   <div style="display:flex;justify-content:space-between;align-items:start;gap:12px">
+     <h2 style="margin:0">${esc(lang==='zh'?s.name:s.en)} <span class="state ${s.state}">${ST[s.state][lang==='zh'?0:1]}</span></h2>
+     <button class="ghost" onclick="closeDetail()">✕</button></div>
+   ${spark(s.trend,s.state)}
+   <dl class="kv">
+     <dt>${lang==='zh'?'触发来源':'Triggered by'}</dt><dd>${esc((s.triggers||[]).join('、')||'—')}</dd>
+     <dt>${lang==='zh'?'本站自测':'Our probe'}</dt><dd>${esc(s.probe_state||'unknown')} · ${s.latency_ms??'—'}ms · HTTP ${s.http_code||'—'} · ${lang==='zh'?'连续失败':'consec. failures'} ${s.consec_fail||0} · ${fmtTime(s.probe_at)}</dd>
+     <dt>${lang==='zh'?'官方状态':'Official'}</dt><dd>${s.official?esc(s.official.state+' · '+(s.official.desc||'')):(lang==='zh'?'无公开官方状态源':'No public official source')}</dd>
+     <dt>${lang==='zh'?'用户报告聚合':'Report aggregator'}</dt><dd>${s.aggregator?esc(s.aggregator.state+' · '+(s.aggregator.desc||'')):(lang==='zh'?'暂无数据':'No data')}</dd>
+     <dt>${lang==='zh'?'本站反馈':'Site reports'}</dt><dd>${s.user_reports||0} ${lang==='zh'?'人（30 分钟内，3 人标红）':'people in 30 min (3 = red)'}</dd>
+     <dt>24h ${lang==='zh'?'可用率':'uptime'}</dt><dd>${s.uptime24!=null?s.uptime24+'% · '+(lang==='zh'?'故障时长约':'down ~')+Math.round((s.down_seconds24||0)/60)+' min':(lang==='zh'?'统计中（历史从上线开始积累）':'Collecting since launch')}</dd>
+     <dt>${lang==='zh'?'官网':'Website'}</dt><dd><a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:var(--amber)">${esc(s.url)}</a>${s.dd_url?` · <a href="${esc(s.dd_url)}" target="_blank" rel="noopener" style="color:var(--amber)">Downdetector</a>`:''}</dd>
+     <dt>${lang==='zh'?'状态徽章':'Badge'}</dt><dd><img src="/status/badge/${s.id}.svg" alt="badge"><br><code>&lt;img src="https://yousj.cc/status/badge/${s.id}.svg"&gt;</code></dd>
+   </dl>
+   <h3>${lang==='zh'?'该服务事件':'Events'}</h3>
+   <div class="timeline">${ev.length?ev.map(e=>`<div>${fmtTime(e.ts)} ${esc(e.from)} → <b>${esc(e.to)}</b> ${esc(e.note||'')}</div>`).join(''):(lang==='zh'?'暂无':'None yet')}</div>
+   <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
+     <button class="report" id="detailReport">${lang==='zh'?'我也打不开 / 反馈故障':'Report outage'}</button>
+     <button class="ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href);this.textContent='已复制分享链接'">${lang==='zh'?'复制分享链接':'Copy share link'}</button>
+   </div>`;
+  $('#modal').classList.add('open');
+  $('#detailReport').onclick=e=>report(id,e.target);
+}
+function closeDetail(){$('#modal').classList.remove('open');history.replaceState(null,'','/status/');}
+$('#modal').onclick=e=>{if(e.target.id==='modal')closeDetail();};
+async function load(){try{const r=await fetch('/status/api.json');DATA=await r.json();render();
+  const sid=new URLSearchParams(location.search).get('s');if(sid&&!$('#modal').classList.contains('open'))openDetail(sid);
+}catch(e){$('#sourceNote').textContent=lang==='zh'?'数据加载失败，稍后自动重试':'Failed to load, retrying';}}
+async function doCheck(){
+  const q=$('#checkInput').value.trim();if(!q)return;
+  history.replaceState(null,'','/status/?q='+encodeURIComponent(q));
+  $('#checkResult').innerHTML=`<p class="small">${lang==='zh'?'检测中…（DNS / HTTP / TLS / 近期报告）':'Checking…'}</p>`;
+  try{
+    const r=await fetch('/status/api/check?q='+encodeURIComponent(q));const d=await r.json();
+    if(d.error){$('#checkResult').innerHTML=`<p class="small">${esc(d.error)}</p>`;return;}
+    const chain=(d.attempts&&d.attempts.length)?d.attempts[d.attempts.length-1].chain.map(c=>`${esc(c.url)} → ${c.code||esc(c.error||'失败')} (${c.latency_ms}ms)`).join('<br>'):'';
+    const reports=(d.reports||[]).map(x=>`<div>· <a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--amber)">${esc(x.title)}</a></div>`).join('');
+    $('#checkResult').innerHTML=`<dl class="kv">
+      <dt>${lang==='zh'?'结论':'Verdict'}</dt><dd><b>${esc(d.verdict_text||'')}</b></dd>
+      ${d.host?`<dt>DNS</dt><dd>${d.dns&&d.dns.ok?esc(d.dns.ips.join(', '))+' · '+d.dns.ms+'ms':esc(d.verdict_text||'解析失败')}</dd>`:''}
+      ${chain?`<dt>HTTP</dt><dd>${chain}</dd>`:''}
+      ${d.tls?`<dt>TLS</dt><dd>${d.tls.error?esc(d.tls.error):(lang==='zh'?'证书到期 ':'Expires ')+fmtTime(d.tls.expires_at)+' · '+(lang==='zh'?'还剩 ':'')+d.tls.days_left+(lang==='zh'?' 天':' days')+' · '+esc(d.tls.issuer||'')}</dd>`:''}
+      ${d.known?`<dt>${lang==='zh'?'本站监测':'Tracked here'}</dt><dd>${esc(d.known.name)} · ${esc(d.known.state||'unknown')}</dd>`:''}
+      <dt>${lang==='zh'?'近期故障报告':'Recent reports'}</dt><dd>${reports||esc(d.reports_note||'暂无')}</dd>
+      <dt>${lang==='zh'?'分享链接':'Share'}</dt><dd><code>${esc(d.share_url||location.href)}</code></dd>
+    </dl>`;
+  }catch(e){$('#checkResult').innerHTML=`<p class="small">${lang==='zh'?'检测失败，稍后再试':'Check failed, retry later'}</p>`;}
+}
+$('#checkBtn').onclick=doCheck;
+$('#checkInput').onkeydown=e=>{if(e.key==='Enter')doCheck();};
+$('#search').oninput=render;
+$('#favOnly').onclick=e=>{favOnly=!favOnly;e.currentTarget.classList.toggle('on',favOnly);render();};
+$('#soundBtn').onclick=e=>{sound=!sound;e.currentTarget.classList.toggle('on',sound);e.currentTarget.firstChild.textContent=sound?'🔔 ':'🔕 ';};
+$('#langBtn').onclick=()=>{lang=lang==='zh'?'en':'zh';localStorage.setItem('ys-lang',lang);applyLang();};
+applyLang();load();
+const q0=new URLSearchParams(location.search).get('q');if(q0){$('#checkInput').value=q0;doCheck();}
+let cd=30;setInterval(()=>{cd--;if(cd<=0){cd=30;load();}$('#countdown').textContent=cd;},1000);
+</script>
+</body>
+</html>
