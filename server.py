@@ -24,7 +24,7 @@ PROBE_INTERVAL = 90          # seconds between probe rounds
 OFFICIAL_INTERVAL = 180      # official status APIs
 AGG_INTERVAL = 300           # outage.report aggregator pages
 DD_INTERVAL = 900            # downdetector attempt (currently 403-blocked)
-HARD_TIMEOUT = 6             # per-probe hard timeout, seconds
+HARD_TIMEOUT = 8             # per-probe hard timeout, seconds
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                     "(KHTML, like Gecko) Chrome/131.0 Safari/537.36",
       "Accept": "application/json,text/html;q=0.9,*/*;q=0.8",
@@ -136,7 +136,7 @@ add("qianwen","通义千问","Qianwen","china","https://www.qianwen.com/",None,N
 add("zhipu","智谱清言","ChatGLM","china","https://chatglm.cn/",None,None,None,0)
 add("minimax","MiniMax","MiniMax","china","https://www.minimaxi.com/",None,None,None,0)
 add("12306","12306","12306","china","https://www.12306.cn/",None,None,None,0)
-add("china-mobile","中国移动","China Mobile","china","https://www.10086.cn/",None,None,None,0)
+add("china-mobile","中国移动","China Mobile","china","https://wap.10086.cn/",None,None,None,0)
 add("china-telecom","中国电信","China Telecom","china","https://www.189.cn/",None,None,None,0)
 add("china-unicom","中国联通","China Unicom","china","https://www.10010.com/",None,None,None,0)
 # --- ours ---
@@ -315,7 +315,7 @@ def uptime_and_trend(c, sid, now):
 
 def probe_round(persisted):
     now = int(time.time())
-    with ThreadPoolExecutor(max_workers=24) as ex:
+    with ThreadPoolExecutor(max_workers=16) as ex:
         results = list(ex.map(probe_one, S))
     c = db()
     for sid, ok, lat, code, err in results:
