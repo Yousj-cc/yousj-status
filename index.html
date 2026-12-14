@@ -29,6 +29,17 @@ button.ghost{background:transparent;color:var(--mut);border:1px solid var(--line
 button.ghost.on{color:var(--amber);border-color:var(--amber)}
 button.report{background:transparent;color:var(--red);border:1px solid #6b322b;padding:7px 14px;font-size:13px}
 button.report:hover{background:#2a1712}
+button.hidebtn{background:transparent;color:#ff8a7a;border:1px solid #6b322b;padding:7px 14px;font-size:13px}
+button.hidebtn:hover{background:#2a1712}
+header nav a.cta{background:var(--amber);color:#131209;font-weight:800;padding:8px 18px;border-radius:999px}
+header nav a.cta:hover{background:#ffc84d;color:#131209}
+header nav a.authuser{color:var(--amber);border:1px solid var(--amber);padding:7px 16px;border-radius:999px;font-weight:700}
+header nav a.logoutlink{color:#ff8a7a;border:1px solid #6b322b;padding:7px 14px;border-radius:999px}
+.confirm-mask{position:fixed;inset:0;background:rgba(8,7,3,.78);display:none;align-items:center;justify-content:center;z-index:120;padding:20px}
+.confirm-mask.open{display:flex}
+.confirm-box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px;width:380px;max-width:100%}
+.confirm-box h2{margin:0 0 8px;font-size:20px}.confirm-box p{color:var(--mut);line-height:1.7;margin:0 0 20px}
+.confirm-actions{display:flex;justify-content:flex-end;gap:10px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 6px;align-items:center}
 .chip{border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:7px 15px;font-size:14px;cursor:pointer;background:transparent}
 .chip.on{color:#131209;background:var(--amber);border-color:var(--amber);font-weight:700}
@@ -65,7 +76,8 @@ code{background:#100e07;border:1px solid var(--line);border-radius:8px;padding:2
     <a href="https://chat.yousj.cc/">聊天</a><a href="https://share.yousj.cc/">传文件</a>
     <a href="https://ipcheck.yousj.cc/">IP检测</a><a class="on" href="/status/">故障预警</a>
     <a href="/#mail">邮箱</a><a href="/#tools">在线工具</a><a href="/blog/">博客</a><a href="/about/">关于</a>
-    <a href="/auth/login">登录</a>
+    <a id="authLink" class="cta" href="/auth/login?redirect=https://yousj.cc/status/">登录</a>
+    <a id="logoutLink" class="logoutlink" href="#" style="display:none">退出</a>
   </nav>
 </div></header>
 
@@ -101,6 +113,11 @@ code{background:#100e07;border:1px solid var(--line);border-radius:8px;padding:2
   <p class="small" id="sourceNote"></p>
   <div class="grid" id="grid"></div>
 
+  <section class="panel" id="adminPanel" style="display:none">
+    <h2 style="margin:0 0 10px">管理员 · 已下架服务</h2>
+    <div id="hiddenList" class="small">暂无已下架服务</div>
+  </section>
+
   <section class="panel">
     <h2 style="margin:0 0 10px" data-i="timeline">故障事件时间线</h2>
     <div class="timeline" id="timeline">统计中…</div>
@@ -118,6 +135,14 @@ code{background:#100e07;border:1px solid var(--line);border-radius:8px;padding:2
 </main>
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+
+<div class="confirm-mask" id="logoutMask"><div class="confirm-box">
+  <h2>退出登录</h2><p id="logoutText">是否要退出登录？</p>
+  <div class="confirm-actions">
+    <button class="ghost" id="logoutCancel">取消</button>
+    <button id="logoutOk">确定退出</button>
+  </div>
+</div></div>
 
 <footer><div class="wrap">
   <div>Yousj · <span data-i="footNote">故障预警数据来自公开状态源与本站探测，仅供参考</span></div>
@@ -158,7 +183,9 @@ function card(s){
     <div class="meta">${lang==='zh'?'延迟':'Latency'} ${lat} · HTTP ${s.http_code||'—'} · 24h ${up}${s.user_reports?` · <span style="color:var(--red)">${lang==='zh'?`已有 ${s.user_reports} 人反馈`:`${s.user_reports} reports`}</span>`:''}</div>
     <div class="tags">${tags.join('')}</div>
     <div class="foot"><button class="fav ${favs.has(s.id)?'on':''}" data-fav="${s.id}" title="收藏置顶">★</button>
-    <button class="report" data-report="${s.id}">${lang==='zh'?'我也打不开 / 反馈故障':'Report outage'}</button></div>
+    <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+    ${DATA.admin?`<button class="hidebtn" data-hide="${s.id}">网页下架</button>`:''}
+    <button class="report" data-report="${s.id}">${lang==='zh'?'我也打不开 / 反馈故障':'Report outage'}</button></span></div>
   </article>`}
 function renderCats(){$('#catFilters').innerHTML=Object.keys(CATS).map(c=>`<button class="chip ${cat===c?'on':''}" data-cat="${c}">${CATS[c][lang==='zh'?0:1]}</button>`).join('');
   document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;renderCats();render();});}
@@ -174,6 +201,8 @@ function render(){
   $('#grid').innerHTML=list.map(card).join('')||`<p class="small">${lang==='zh'?'没有匹配的服务':'No matching services'}</p>`;
   document.querySelectorAll('.card').forEach(el=>el.onclick=e=>{if(e.target.closest('button'))return;openDetail(el.dataset.id);});
   document.querySelectorAll('[data-report]').forEach(b=>b.onclick=e=>{e.stopPropagation();report(b.dataset.report,b);});
+  document.querySelectorAll('[data-hide]').forEach(b=>b.onclick=e=>{e.stopPropagation();adminHide(b.dataset.hide,b);});
+  renderAdmin();
   document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.fav;favs.has(id)?favs.delete(id):favs.add(id);localStorage.setItem('ys-favs',JSON.stringify([...favs]));render();});
   const ev=DATA.events||[];
   $('#timeline').innerHTML=ev.length?ev.slice(0,30).map(e=>`<div>${fmtTime(e.ts)} · <b>${esc(e.name)}</b> ${esc(e.from)} → <b>${esc(e.to)}</b> ${esc(e.note||'')}</div>`).join(''):(lang==='zh'?'暂无状态变化事件，历史从上线时刻开始积累。':'No state-change events yet.');
@@ -205,14 +234,32 @@ function openDetail(id){
    <div class="timeline">${ev.length?ev.map(e=>`<div>${fmtTime(e.ts)} ${esc(e.from)} → <b>${esc(e.to)}</b> ${esc(e.note||'')}</div>`).join(''):(lang==='zh'?'暂无':'None yet')}</div>
    <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
      <button class="report" id="detailReport">${lang==='zh'?'我也打不开 / 反馈故障':'Report outage'}</button>
+     ${DATA.admin?'<button class="hidebtn" id="detailHide">网页下架</button>':''}
      <button class="ghost" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href);this.textContent='已复制分享链接'">${lang==='zh'?'复制分享链接':'Copy share link'}</button>
    </div>`;
   $('#modal').classList.add('open');
   $('#detailReport').onclick=e=>report(id,e.target);
+  const dh=$('#detailHide');if(dh)dh.onclick=e=>adminHide(id,e.target);
 }
 function closeDetail(){$('#modal').classList.remove('open');history.replaceState(null,'','/status/');}
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeDetail();};
-async function load(){try{const r=await fetch('/status/api.json');DATA=await r.json();render();
+async function adminHide(id,btn){btn.disabled=true;btn.textContent='下架中…';
+  try{const r=await fetch('/status/api/admin/hide',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'下架失败');
+  closeDetail();await load();}catch(e){btn.disabled=false;btn.textContent='网页下架';alert(e.message);}}
+async function adminRestore(id,btn){btn.disabled=true;btn.textContent='恢复中…';
+  try{const r=await fetch('/status/api/admin/restore',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'恢复失败');
+  await load();}catch(e){btn.disabled=false;btn.textContent='恢复上架';alert(e.message);}}
+function renderAdmin(){
+  const panel=$('#adminPanel');if(!panel)return;
+  if(!DATA||!DATA.admin){panel.style.display='none';return;}
+  panel.style.display='block';
+  const list=DATA.hidden_services||[];
+  $('#hiddenList').innerHTML=list.length?list.map(h=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)"><span><b style="color:var(--ink)">${esc(h.name)}</b> · ${fmtTime(h.hidden_at)} 下架</span><button class="ghost" data-restore="${h.id}">恢复上架</button></div>`).join(''):'暂无已下架服务。在任意卡片点「网页下架」即可隐藏该服务，这里可以恢复。';
+  document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>adminRestore(b.dataset.restore,b));
+}
+async function load(){try{const r=await fetch('/status/api.json',{credentials:'include'});DATA=await r.json();render();
   const sid=new URLSearchParams(location.search).get('s');if(sid&&!$('#modal').classList.contains('open'))openDetail(sid);
 }catch(e){$('#sourceNote').textContent=lang==='zh'?'数据加载失败，稍后自动重试':'Failed to load, retrying';}}
 async function doCheck(){
@@ -243,6 +290,17 @@ $('#soundBtn').onclick=e=>{sound=!sound;e.currentTarget.classList.toggle('on',so
 $('#langBtn').onclick=()=>{lang=lang==='zh'?'en':'zh';localStorage.setItem('ys-lang',lang);applyLang();};
 applyLang();load();
 const q0=new URLSearchParams(location.search).get('q');if(q0){$('#checkInput').value=q0;doCheck();}
+fetch('/auth/me',{credentials:'include'}).then(r=>r.ok?r.json():null).then(d=>{
+  if(d&&d.email){const a=$('#authLink'),lo=$('#logoutLink');
+    a.textContent=d.email.split('@')[0]+(d.admin?' · 管理员':'');
+    a.className='authuser';a.href='#';a.title=d.email;
+    lo.style.display='';
+    const ask=e=>{e.preventDefault();$('#logoutText').textContent='是否要退出登录？当前账号 '+d.email;$('#logoutMask').classList.add('open');};
+    a.onclick=ask;lo.onclick=ask;}
+}).catch(()=>{});
+$('#logoutCancel').onclick=()=>$('#logoutMask').classList.remove('open');
+$('#logoutMask').onclick=e=>{if(e.target.id==='logoutMask')$('#logoutMask').classList.remove('open');};
+$('#logoutOk').onclick=()=>{location.href='/auth/logout?redirect='+encodeURIComponent('https://yousj.cc/status/');};
 let cd=30;setInterval(()=>{cd--;if(cd<=0){cd=30;load();}$('#countdown').textContent=cd;},1000);
 </script>
 </body>

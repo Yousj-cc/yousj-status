@@ -116,14 +116,14 @@ add("doubao","豆包","Doubao","china","https://www.doubao.com/",None,None,None,
 add("baidu","百度搜索","Baidu","china","https://www.baidu.com/",None,None,None,0)
 add("baidu-pan","百度网盘","Baidu Netdisk","china","https://pan.baidu.com/",None,None,None,0)
 add("wenxin","文心一言","ERNIE Bot","china","https://yiyan.baidu.com/",None,None,None,0)
-add("baidu-cloud","百度云","Baidu Cloud","china","https://cloud.baidu.com/",None,None,None,0)
+add("baidu-cloud","百度智能云","Baidu AI Cloud","china","https://cloud.baidu.com/",None,None,None,0)
 add("kuaishou","快手","Kuaishou","china","https://live.kuaishou.com/",None,None,None,0)
 add("bilibili","哔哩哔哩","Bilibili","china","https://www.bilibili.com/",None,None,None,0)
 add("weibo","微博","Weibo","china","https://weibo.com/",None,None,None,0)
 add("jd","京东","JD.com","china","https://www.jd.com/",None,None,None,0)
 add("pinduoduo","拼多多","Pinduoduo","china","https://mobile.yangkeduo.com/",None,None,None,0)
 add("meituan","美团","Meituan","china","https://www.meituan.com/",None,None,None,0)
-add("eleme","饿了么","Ele.me","china","https://www.ele.me/",None,None,None,0)
+add("eleme","淘宝闪购","Taobao Shangou","china","https://shangou.taobao.com/",None,None,None,0)
 add("netease-music","网易云音乐","NetEase Music","china","https://music.163.com/",None,None,None,0)
 add("netease-mail","网易邮箱","NetEase Mail","china","https://mail.163.com/",None,None,None,0)
 add("xiaomi-shop","小米商城","Xiaomi Shop","china","https://www.mi.com/",None,None,None,0)
@@ -132,7 +132,7 @@ add("xiaomi-cloud","小米云","Mi Cloud","china","https://i.mi.com/",None,None,
 add("huawei-cloud","华为云","Huawei Cloud","china","https://www.huaweicloud.com/",None,None,None,0)
 add("deepseek","DeepSeek","DeepSeek","china","https://chat.deepseek.com/",None,None,None,0)
 add("kimi","Kimi","Kimi","china","https://www.kimi.com/",None,None,None,0)
-add("qianwen","通义千问","Qianwen","china","https://www.qianwen.com/",None,None,None,0)
+add("qianwen","千问","Qianwen","china","https://www.qianwen.com/",None,None,None,0)
 add("zhipu","智谱清言","ChatGLM","china","https://chatglm.cn/",None,None,None,0)
 add("minimax","MiniMax","MiniMax","china","https://www.minimaxi.com/",None,None,None,0)
 add("12306","12306","12306","china","https://www.12306.cn/",None,None,None,0)
@@ -161,6 +161,7 @@ def db():
     c.execute("CREATE TABLE IF NOT EXISTS events(ts INT, sid TEXT, frm TEXT, dst TEXT, note TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS svc_state(sid TEXT PRIMARY KEY, state TEXT, cfail INT, cok INT, since INT)")
     c.execute("CREATE TABLE IF NOT EXISTS reports(ts INT, sid TEXT, who TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS hidden_services(sid TEXT PRIMARY KEY, ts INT, by_email TEXT)")
     c.execute("CREATE INDEX IF NOT EXISTS idx_r ON reports(sid, ts)")
     return c
 
@@ -354,6 +355,25 @@ def probe_round(persisted):
     c.close()
 
 REPORT_WINDOW = 1800  # 30 minutes, then decays to zero
+
+def hidden_ids():
+    c = db()
+    rows = c.execute("SELECT sid,ts,by_email FROM hidden_services").fetchall()
+    c.close()
+    return {r[0]: {"id": r[0], "hidden_at": r[1], "by": r[2],
+                   "name": SERVICES.get(r[0], (r[0], r[0]))[1]} for r in rows}
+
+def auth_user(cookie_header):
+    """Validate the SSO cookie against the auth service (server-side)."""
+    if not cookie_header or "yousj_session=" not in cookie_header:
+        return None
+    try:
+        req = urllib.request.Request("http://127.0.0.1:18743/auth/me",
+                                     headers={"Cookie": cookie_header})
+        with urllib.request.urlopen(req, timeout=4) as r:
+            return json.loads(r.read(4096))
+    except Exception:
+        return None
 def refresh_report_counts():
     now = int(time.time())
     c = db()
@@ -670,6 +690,30 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         p = self.path.split("?")[0]
         try:
+            if p in ("/status/api/admin/hide", "/status/api/admin/restore"):
+                user = auth_user(self.headers.get("Cookie") or "")
+                if not user:
+                    self.send_body('{"error":"未登录"}', "application/json; charset=utf-8", 401, cache="no-store"); return
+                if not user.get("admin"):
+                    self.send_body('{"error":"只有管理员能下架/恢复"}', "application/json; charset=utf-8", 403, cache="no-store"); return
+                length = min(int(self.headers.get("Content-Length", 0)), 4096)
+                data = json.loads(self.rfile.read(length) or b"{}")
+                sid = str(data.get("id", ""))
+                if sid not in SERVICES:
+                    self.send_body('{"error":"服务不存在"}', "application/json; charset=utf-8", 400, cache="no-store"); return
+                c = db()
+                if p.endswith("/hide"):
+                    c.execute("INSERT OR REPLACE INTO hidden_services VALUES(?,?,?)",
+                              (sid, int(time.time()), user.get("email", "")))
+                else:
+                    c.execute("DELETE FROM hidden_services WHERE sid=?", (sid,))
+                c.commit(); c.close()
+                with LOCK:
+                    refresh_merged(); save_cache()
+                self.send_body(json.dumps({"ok": True, "id": sid,
+                                           "hidden": p.endswith("/hide")}, ensure_ascii=False),
+                               "application/json; charset=utf-8", cache="no-store")
+                return
             if p != "/status/api/report":
                 self.send_body("not found", "text/plain", 404); return
             length = min(int(self.headers.get("Content-Length", 0)), 4096)
@@ -709,13 +753,19 @@ class H(BaseHTTPRequestHandler):
                 with open(os.path.join(BASE, "index.html"), "rb") as f: page = f.read()
                 self.send_body(page, "text/html; charset=utf-8", cache="public, max-age=60")
             elif p == "/status/api.json":
+                user = auth_user(self.headers.get("Cookie") or "")
+                hidden = hidden_ids()
                 with LOCK:
                     refresh_merged()
-                    data = {"meta": META, "services": [STATE[s[0]] for s in S if s[0] in STATE],
-                            "events": events_list(60),
-                            "counts": {k: sum(1 for s in S if STATE.get(s[0], {}).get("state") == k)
+                    visible = [s for s in S if s[0] in STATE and s[0] not in hidden]
+                    data = {"meta": META, "services": [STATE[s[0]] for s in visible],
+                            "events": [e for e in events_list(60) if e["id"] not in hidden],
+                            "admin": bool(user and user.get("admin")),
+                            "counts": {k: sum(1 for s in visible if STATE.get(s[0], {}).get("state") == k)
                                        for k in ("ok", "degraded", "down", "unknown")}}
-                self.send_body(json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8")
+                    if user and user.get("admin"):
+                        data["hidden_services"] = sorted(hidden.values(), key=lambda x: x["hidden_at"])
+                self.send_body(json.dumps(data, ensure_ascii=False), "application/json; charset=utf-8", cache="no-store")
             elif p.startswith("/status/badge/") and p.endswith(".svg"):
                 self.send_body(badge_svg(p[14:-4]), "image/svg+xml; charset=utf-8")
             elif p == "/status/feed.xml":
